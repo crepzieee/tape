@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Doto:wght@700;900&display=swap">
-<link rel="stylesheet" href="css/tape.css?v=6">
+<link rel="stylesheet" href="css/tape.css?v=7">
 </head>
 <body>
 <!--
@@ -31,10 +31,6 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
   </nav>
   <div class="top-r">
     <span class="status" id="status"><i></i><span>Checking markets</span></span>
-    <button class="btn ghost small" id="keysBtn" type="button" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
-      <span>Keys</span>
-    </button>
   </div>
 </header>
 
@@ -110,49 +106,73 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
         <div>
           <p class="eyebrow">Practice</p>
           <h2>Paper trade it <em>first.</em></h2>
-          <p class="sub">A $10,000 practice account on live prices. Fake money, real fills. Tape coaches every order before you place it and grades every trade after it closes.</p>
+          <p class="sub">$10,000 of fake money on real prices. Pick something, hit Buy or Sell, and watch it play out on the chart. Market closed? Use Replay to trade a past day at high speed with the future hidden.</p>
         </div>
         <ol class="rules">
           <li><b>Every trade has a stop.</b> Decide where you're wrong before you get in.</li>
-          <li><b>Risk 1% per trade.</b> Size comes from the stop, not from a feeling.</li>
-          <li><b>Make it worth it.</b> Only take trades that pay at least 1.5x the risk.</li>
+          <li><b>Risk 1 to 2% per trade.</b> One bad trade should never hurt.</li>
+          <li><b>Make it worth it.</b> The target should pay at least 1.5x the stop.</li>
         </ol>
       </div>
       <div class="paper-stats" id="pStats"></div>
-      <div class="paper">
-        <form class="ticket-form panel" id="pForm" autocomplete="off">
-          <h4>New paper trade</h4>
-          <label class="pf"><span>Ticker</span><select id="pSym" aria-label="Ticker"></select></label>
-          <div class="pf-row">
-            <div><span class="pf-k">Live price</span><b class="mono" id="pPx">–</b></div>
-            <span class="chip wait" id="pRead">Tape: –</span>
+      <div class="desk">
+        <div class="desk-main">
+          <div class="desk-top">
+            <div class="seg small" id="xMode" role="tablist" aria-label="Mode">
+              <button role="tab" type="button" data-mode="live" aria-selected="true">Live</button>
+              <button role="tab" type="button" data-mode="replay" aria-selected="false">Replay</button>
+            </div>
+            <div class="xchips" id="xChips"></div>
           </div>
-          <div class="seg" id="pSide" role="group" aria-label="Side">
-            <button type="button" data-side="long" aria-pressed="true">Long (buy)</button>
-            <button type="button" data-side="short" aria-pressed="false">Short (sell)</button>
+          <div class="desk-head">
+            <div><h3 id="xName">–</h3><p class="meta" id="xNote"></p></div>
+            <div class="desk-px"><b class="mono" id="xPx">–</b><span id="xCh"></span></div>
           </div>
-          <div class="pf-grid">
-            <label class="pf"><span>Stop</span><input id="pStop" type="number" step="any" inputmode="decimal"></label>
-            <label class="pf"><span>Target</span><input id="pTarget" type="number" step="any" inputmode="decimal"></label>
-            <label class="pf"><span>Risk %</span><input id="pRisk" type="number" step="0.25" min="0" inputmode="decimal"></label>
+          <div class="desk-chart">
+            <canvas id="xCanvas" aria-label="Practice chart"></canvas>
+            <p class="desk-wait" id="xWait">Loading the chart...</p>
+            <div class="d-tip" id="xTip" hidden></div>
+          </div>
+          <div class="replay-bar" id="xReplay" hidden>
+            <button class="btn primary small" type="button" id="xPlay" aria-pressed="false">Play</button>
+            <button class="btn ghost small" type="button" id="xStep">+1 candle</button>
+            <div class="seg small" id="xSpeed" role="tablist" aria-label="Speed">
+              <button role="tab" type="button" data-speed="1" aria-selected="false">1x</button>
+              <button role="tab" type="button" data-speed="4" aria-selected="true">4x</button>
+              <button role="tab" type="button" data-speed="15" aria-selected="false">15x</button>
+            </div>
+            <button class="btn ghost small" type="button" id="xNew">New replay</button>
+          </div>
+        </div>
+        <aside class="desk-side">
+          <div class="xpos" id="xPos" hidden></div>
+          <div class="xorder" id="xOrder">
+            <label class="pf"><span>Amount</span>
+              <div class="amt"><span>$</span><input id="xAmt" type="number" min="0" step="any" inputmode="decimal"></div>
+            </label>
+            <div class="quick">
+              <button type="button" data-amt="250">$250</button><button type="button" data-amt="1000">$1k</button><button type="button" data-amt="2500">$2.5k</button><button type="button" data-amt="max">Max</button>
+            </div>
+            <div class="brk">
+              <label class="brk-row"><input type="checkbox" id="xStopOn" checked><span>Stop</span><input id="xStopPct" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Stop distance in percent"><em>% away</em></label>
+              <label class="brk-row"><input type="checkbox" id="xTgtOn" checked><span>Target</span><input id="xTgtPct" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Target distance in percent"><em>% away</em></label>
+            </div>
+            <div class="bs">
+              <button class="bs-buy" type="button" id="xBuy" disabled>Buy</button>
+              <button class="bs-sell" type="button" id="xSell" disabled>Sell short</button>
+            </div>
           </div>
           <div class="coach" id="pCoach" aria-live="polite"></div>
-          <button class="btn primary wide" id="pPlace" type="submit" disabled>Place paper trade</button>
           <p class="pflash" id="pFlash" role="status" hidden></p>
-        </form>
-        <div class="paper-side">
-          <div class="panel">
-            <h4>Open trades</h4>
-            <div id="pOpen"></div>
-            <p class="fine">Stops and targets fill automatically when price touches them. Coin prices update about every 90 seconds, stocks every 15 minutes.</p>
-          </div>
-          <div class="panel">
-            <h4>Journal</h4>
-            <div id="pJournal"></div>
-          </div>
-          <button class="linkish" id="pReset" type="button">Reset account</button>
-        </div>
+          <div id="xOthers"></div>
+          <p class="fine">Fake money. Nothing here can touch a real account.</p>
+        </aside>
       </div>
+      <div class="panel journal">
+        <h4>Journal</h4>
+        <div id="pJournal"></div>
+      </div>
+      <button class="linkish" id="pReset" type="button">Reset account</button>
     </div>
   </section>
 
@@ -194,7 +214,7 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
   <div class="wrap">
     <p class="foot-big">Research, not advice. Tape can't see the future and it never places a trade. Size small, always use a stop.</p>
     <p class="foot-small">Coins from Binance public market data (Coinbase as backup). Stocks from Yahoo Finance, about 15 minutes behind, or live with your own Twelve Data key. Keys stay in this browser.
-      <a href="https://github.com/crepzieee/tape">Source on GitHub</a></p>
+      <button class="linkish" id="keysBtn" type="button">API keys (optional)</button> · <a href="https://github.com/crepzieee/tape">Source on GitHub</a></p>
   </div>
 </footer>
 
@@ -277,6 +297,6 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
   </form>
 </dialog>
 
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

@@ -120,7 +120,7 @@ async function loadCoinsCoinbase() {
 
 export async function loadCoinCandles(pair, interval = "5m", limit = 1000) {
   if (pair.includes("-")) {
-    const g = { "5m": 300, "1h": 3600, "1d": 86400 }[interval] || 300;
+    const g = { "1m": 60, "5m": 300, "1h": 3600, "1d": 86400 }[interval] || 300;
     const raw = await getJSON(`${COINBASE}/products/${pair}/candles?granularity=${g}`);
     return raw.map((k) => ({ t: k[0] * 1000, l: +k[1], h: +k[2], o: +k[3], c: +k[4], v: +k[5] })).sort((a, b) => a.t - b.t);
   }

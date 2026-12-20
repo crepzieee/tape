@@ -19,13 +19,13 @@ export function createChart(canvas, tip) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    const { candles, lines = [], plan, timeFmt } = model;
+    const { candles, lines = [], plan, timeFmt, marks = [], points = [] } = model;
     const padR = 74, padB = 26, padT = 16, padL = 10;
     const cw = W - padL - padR, ch = H - padT - padB;
     let lo = Infinity, hi = -Infinity;
     for (const c of candles) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
     const span0 = hi - lo || hi * 0.01 || 1;
-    const levels = planLevels(plan).filter((v) => v > lo - span0 * 0.6 && v < hi + span0 * 0.6);
+    const levels = [...planLevels(plan), ...marks.map((m) => m.v)].filter((v) => v > lo - span0 * 0.6 && v < hi + span0 * 0.6);
     for (const v of levels) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     const pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
@@ -113,6 +113,7 @@ export function createChart(canvas, tip) {
         tag(plan.entry, "ENTRY", C.entryLine);
       }
     }
+    for (const m of marks) tag(m.v, m.label, m.color);
     const lastC = candles[n - 1];
     tags.push({ y: Math.round(Y(lastC.c)) + 0.5, v: lastC.c, color: "#ecebe4", last: true });
     tags.sort((p, q) => p.y - q.y);
@@ -131,6 +132,18 @@ export function createChart(canvas, tip) {
       ctx.fillText(fp(t.v), W - padR + 7, t.y);
     }
     ctx.font = "11px 'Geist Mono', ui-monospace, monospace";
+
+    // trade arrows: buys under the bar pointing up, sells over the bar pointing down
+    for (const p of points) {
+      if (p.i < 0 || p.i >= n) continue;
+      const c = candles[p.i], x = X(p.i), buy = p.kind === "buy";
+      const y = buy ? Y(c.l) + 8 : Y(c.h) - 8, s = Math.max(5, Math.min(8, step * 0.6));
+      ctx.fillStyle = buy ? C.up : C.down;
+      ctx.beginPath();
+      if (buy) { ctx.moveTo(x, y); ctx.lineTo(x - s, y + s * 1.4); ctx.lineTo(x + s, y + s * 1.4); }
+      else { ctx.moveTo(x, y); ctx.lineTo(x - s, y - s * 1.4); ctx.lineTo(x + s, y - s * 1.4); }
+      ctx.closePath(); ctx.fill();
+    }
 
     // crosshair
     if (hover >= 0 && hover < n) {
