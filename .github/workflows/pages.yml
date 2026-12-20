@@ -1,0 +1,60 @@
+name: Refresh stock data and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 13-21 * * 1-5" # every 15 min around US market hours (UTC)
+    - cron: "17 */6 * * *"       # a few times a day otherwise
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install yfinance
+        run: pip install --quiet yfinance
+
+      - name: Fetch stock candles
+        run: |
+          mkdir -p data
+          curl -fsSL "https://crepzieee.github.io/wick/data/market.json" -o /tmp/prev.json || echo '{}' > /tmp/prev.json
+          python scripts/fetch_market.py data/market.json /tmp/prev.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

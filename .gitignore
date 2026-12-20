@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+data/market.json
+__pycache__/

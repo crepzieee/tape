@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wick: day-trade research agent</title>
+<meta name="description" content="Wick scans the hottest coins and stocks for clean day-trade setups, reads Nvidia, Apple, Microsoft and Google daily, and reads any chart screenshot you drop on it. It never touches your money.">
+<meta name="theme-color" content="#0a0810">
+<meta property="og:title" content="Wick: find the move, skip the noise">
+<meta property="og:description" content="A day-trade research agent. Live setups for coins and stocks, the giants read daily, and AI chart reading.">
+<meta property="og:image" content="https://crepzieee.github.io/wick/docs/screenshot.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='14.5' y='3' width='3' height='26' rx='1.5' fill='%23ff79b0'/%3E%3Crect x='10' y='9' width='12' height='13' rx='3' fill='%23ff79b0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="css/wick.css">
+</head>
+<body>
+<!--
+VOICE: a sharp friend who trades. Straight answers, numbers first, no hype.
+IDEA: the market as a night sky. Every ticker is a glowing orb; the brighter it burns, the more it's in play.
+COLOUR and TYPE: night #0a0810, pink accent #ff79b0, mint for long, rose for short, amber for wait.
+  Bricolage Grotesque for display, Geist for text, Geist Mono for numbers.
+-->
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="mark" href="#home" aria-label="Wick home"><span class="flame" aria-hidden="true"></span>wick</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#daytrade">Day trade</a>
+    <a href="#bigtech">Big tech</a>
+    <a href="#read">Read a chart</a>
+  </nav>
+  <div class="top-r">
+    <span class="status" id="status"><i></i><span>Checking markets</span></span>
+    <button class="btn ghost small" id="keysBtn" type="button" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>
+      <span>Keys</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="home">
+    <div class="wrap">
+      <p class="eyebrow">A research agent for day traders</p>
+      <h1>Find the move. <em>Skip the noise.</em></h1>
+      <p class="lede">Wick scans the hottest coins and stocks for clean day-trade setups, keeps an eye on the giants, and reads any chart you drop on it. It never touches your money.</p>
+      <div class="acts">
+        <a class="btn primary" href="#daytrade">See today's setups</a>
+        <a class="btn ghost" href="#read">Read a chart</a>
+      </div>
+    </div>
+    <div class="stage" id="heroOrbs" aria-label="Nvidia, Apple, Microsoft and Alphabet today"></div>
+    <p class="stage-note" id="heroNote"></p>
+  </section>
+
+  <section class="sec" id="daytrade">
+    <div class="wrap">
+      <p class="eyebrow">Day trade radar</p>
+      <h2>What's moving <em>right now</em></h2>
+      <p class="sub">Ranked by how tradeable each one is: volume, room to move, and how clean the trend is. Not by how much it already went up.</p>
+      <div class="bar">
+        <div class="seg" role="tablist" aria-label="Market">
+          <button role="tab" aria-selected="true" data-market="crypto" type="button">Coins <small>24/7</small></button>
+          <button role="tab" aria-selected="false" data-market="stock" type="button">Stocks</button>
+        </div>
+        <p class="meta" id="radarMeta"></p>
+        <button class="btn ghost small" id="refresh" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></svg><span>Refresh</span>
+        </button>
+      </div>
+      <div class="podium" id="podium"></div>
+      <div class="list" id="radarList" role="list"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="bigtech">
+    <div class="wrap">
+      <p class="eyebrow">Big tech</p>
+      <h2>The giants, <em>read daily</em></h2>
+      <p class="sub">Trend, momentum and the levels that matter, from daily candles. Tap one for the full picture.</p>
+      <div class="cards" id="bigCards"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="read">
+    <div class="wrap">
+      <p class="eyebrow">Read a chart</p>
+      <h2>Drop a screenshot. <em>Get a second opinion.</em></h2>
+      <p class="sub">Any chart from any app. Claude reads the trend, the levels and the pattern, then tells you what it would do and what would prove it wrong.</p>
+      <div class="reader">
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          <div class="drop-empty" id="dropEmpty">
+            <span class="drop-orb" aria-hidden="true"></span>
+            <strong>Drop a chart here</strong>
+            <span>or click to pick one, or paste with Ctrl+V</span>
+          </div>
+          <img id="preview" alt="Your chart" hidden>
+        </label>
+        <div class="reader-side">
+          <label class="field">
+            <span>Anything I should know? <em>Optional</em></span>
+            <textarea id="note" rows="3" placeholder="5 minute chart, thinking about a long, already in at 182..."></textarea>
+          </label>
+          <button class="btn primary wide" id="readBtn" type="button" disabled>Read this chart</button>
+          <button class="linkish" id="sampleBtn" type="button">No chart handy? See a sample read</button>
+          <p class="fine">Uses your Anthropic key, straight from your browser to Anthropic. A read costs a few cents.</p>
+        </div>
+      </div>
+      <div id="readOut" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="foot-big">Research, not advice. Wick can't see the future and it never places a trade. Size small, always use a stop.</p>
+    <p class="foot-small">Coins from Binance public market data (Coinbase as backup). Stocks from Yahoo Finance, about 15 minutes behind, or live with your own Twelve Data key. Keys stay in this browser.
+      <a href="https://github.com/crepzieee/wick">Source on GitHub</a></p>
+  </div>
+</footer>
+
+<button class="ask-fab" id="askFab" type="button" aria-haspopup="dialog"><span class="flame" aria-hidden="true"></span>Ask Wick</button>
+
+<!-- Detail sheet -->
+<dialog class="sheet" id="detail" aria-labelledby="dTitle">
+  <div class="sheet-in">
+    <header class="d-head">
+      <div>
+        <p class="d-kicker" id="dKicker"></p>
+        <h3 id="dTitle"></h3>
+      </div>
+      <div class="d-price"><b id="dPrice"></b><span id="dChange"></span></div>
+      <button class="x" type="button" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="seg small" id="dModes" role="tablist" aria-label="View"></div>
+    <div class="d-chart"><canvas id="dCanvas"></canvas><div class="d-tip" id="dTip" hidden></div></div>
+    <div class="d-legend" id="dLegend"></div>
+    <div class="d-body" id="dBody"></div>
+  </div>
+</dialog>
+
+<!-- Keys -->
+<dialog class="sheet narrow" id="keys" aria-labelledby="kTitle">
+  <div class="sheet-in">
+    <header class="d-head">
+      <div><p class="d-kicker">Your keys, your browser</p><h3 id="kTitle">API keys</h3></div>
+      <button class="x" type="button" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <p class="k-intro" id="kIntro">Wick works without any keys. Add one only for the parts that need it. Keys are saved in this browser only and sent only to that company, only when you press a button that uses them.</p>
+    <form class="k-form" id="kForm">
+      <label class="field">
+        <span>Anthropic API key <em>for Read a chart and Ask Wick</em></span>
+        <input type="password" id="kAnthropic" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+        <small>Get one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. Set a spend limit there so a key can never cost more than you want.</small>
+      </label>
+      <label class="field">
+        <span>Twelve Data key <em>optional, for live stock candles</em></span>
+        <input type="password" id="kTwelve" autocomplete="off" spellcheck="false" placeholder="Free at twelvedata.com">
+        <small>Without it, stocks are about 15 minutes behind.</small>
+      </label>
+      <div class="k-acts">
+        <button class="btn primary" type="submit">Save</button>
+        <button class="btn ghost" type="button" id="kForget">Forget my keys</button>
+      </div>
+      <p class="k-saved" id="kSaved" aria-live="polite"></p>
+    </form>
+  </div>
+</dialog>
+
+<!-- Ask Wick -->
+<dialog class="chat" id="chat" aria-labelledby="cTitle">
+  <header class="c-head">
+    <span class="flame" aria-hidden="true"></span>
+    <div><h3 id="cTitle">Ask Wick</h3><p>Pulls live setups, searches the news, then answers.</p></div>
+    <button class="x" type="button" data-close aria-label="Close">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+  <div class="c-log" id="cLog" aria-live="polite">
+    <div class="c-hello">
+      <p>I can scan coins and stocks, pull a full plan for any ticker, read the giants, and check the news for why something is moving.</p>
+      <div class="chips" id="cChips">
+        <button type="button">What's the best coin to day trade right now?</button>
+        <button type="button">Is NVDA a buy here or should I wait?</button>
+        <button type="button">Why is the top mover moving today?</button>
+      </div>
+    </div>
+  </div>
+  <form class="c-form" id="cForm">
+    <textarea id="cInput" rows="1" placeholder="Ask about a coin, a stock, a setup..." aria-label="Message"></textarea>
+    <button class="btn primary" type="submit" aria-label="Send">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </form>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
