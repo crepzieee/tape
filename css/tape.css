@@ -370,7 +370,7 @@ dialog::backdrop { background: rgba(4, 4, 4, .7); backdrop-filter: blur(6px); -w
 .rules li::before { content: counter(r); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
   font: 900 14px var(--f-led); color: var(--accent); border: 1px solid rgba(255, 181, 71, .4); }
 .rules b { color: var(--ink); font-weight: 600; }
-.paper-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 34px 0 14px; }
+.paper-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 34px 0 14px; }
 .paper-stats > div { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 12px 14px; }
 .paper-stats span { display: block; color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .paper-stats b { font: 600 20px var(--f-mono); }
@@ -458,7 +458,7 @@ b.warn, span.warn { color: var(--amber); }
 @media (max-width: 1040px) {
   .desk { grid-template-columns: 1fr; }
   .desk-side { position: static; }
-  .paper-stats { grid-template-columns: repeat(3, 1fr); }
+
 }
 @media (max-width: 560px) {
   .paper-stats { grid-template-columns: 1fr 1fr; }
