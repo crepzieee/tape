@@ -1,23 +1,23 @@
-# Wick
+# Tape
 
-**Find the move. Skip the noise.** A research agent for day traders.
+**Read the tape. Trade the move.** A research agent for day traders.
 
-Wick scans the hottest coins and stocks for clean day-trade setups, reads Nvidia, Apple, Microsoft and Google every day, and reads any chart screenshot you drop on it. It never touches your money.
+Tape scans the hottest coins and stocks for clean day-trade setups, reads Nvidia, Apple, Microsoft and Google every day, and reads any chart screenshot you drop on it. It never touches your money.
 
-![Wick's home screen: Nvidia, Apple, Microsoft and Alphabet as glowing orbs over a night sky, each with its price, today's move and a sparkline](docs/screenshot.png)
+![Tape's home screen: a scrolling price tape, and a live Bitcoin chart with the entry, stop and targets drawn on it](docs/screenshot.png)
 
-### [Live → crepzieee.github.io/wick](https://crepzieee.github.io/wick/)
+### [Live → crepzieee.github.io/tape](https://crepzieee.github.io/tape/)
 
 No account, no install. Coins and stocks work with no key at all.
 
 ## What it does
 
-- **Day trade radar.** The most traded coins on Binance (live, 5 minute candles) and 27 of the most day-traded stocks, ranked by how *tradeable* they are right now, not by how much they already went up. The top three float as orbs; the brighter, the more in play.
+- **Day trade radar.** The most traded coins on Binance (live, 5 minute candles) and 27 of the most day-traded stocks, ranked by how *tradeable* they are right now, not by how much they already went up. The top three get a ticket with their score and the last six hours of candles.
 - **A real plan for every ticker.** Long, short or wait. An entry zone, a stop, two targets at 1.5R and 3R, drawn on the chart. Plain-English reasons and warnings. A position sizer that tells you how much to buy for the risk you pick, and refuses to pretend leverage is fine.
 - **An honest backtest.** Every setup shows how the same signal did on the same chart recently: how many times it fired, wins, losses, average R. Stops are checked before targets, and trades still open at the end don't count.
 - **Big tech, read daily.** NVDA, AAPL, MSFT, GOOGL, AMZN, META, TSLA and AVGO: trend, 50 and 200 day averages, RSI, the 52 week range, support and resistance.
 - **Read a chart.** Drop, paste or pick a screenshot from any app. Claude reads the axis, the trend and any real pattern, then makes a call with a calibrated confidence, a plan, and what would prove it wrong.
-- **Ask Wick.** A chat agent with live tools: it scans the radar, pulls full setups, reads the giants and searches the news before it answers.
+- **Ask Tape.** A chat agent with live tools: it scans the radar, pulls full setups, reads the giants and searches the news before it answers.
 
 ![A setup: Ethereum on 5 minute candles with VWAP and moving averages, the entry zone, stop and targets drawn on the chart, and the reasons beside it](docs/setup.png)
 
@@ -36,14 +36,18 @@ A long that's already stretched (RSI over 75) loses 15%. Chasing is how you buy 
 
 ## Your money and your keys
 
-- Wick has no broker connection and no way to place a trade.
-- Keys are optional. An Anthropic key turns on Read a chart and Ask Wick. A free Twelve Data key gives live stock candles. They're saved in your browser's local storage only, and sent only to that company, only when you press a button that uses them. Set a spend limit on your Anthropic key.
+- Tape has no broker connection and no way to place a trade.
+- Keys are optional. An Anthropic key turns on Read a chart and Ask Tape. A free Twelve Data key gives live stock candles. They're saved in your browser's local storage only, and sent only to that company, only when you press a button that uses them. Set a spend limit on your Anthropic key.
 - Calls to Claude use `claude-opus-5-5` straight from your browser with the official SDK.
 
 ## Data
 
 - **Coins:** Binance public market data (`data-api.binance.vision`, then `api.binance.com`), with Coinbase Exchange as a backup. Live.
 - **Stocks:** browsers can't call Yahoo Finance directly, so a GitHub Action fetches candles every 15 minutes during US market hours and ships them with the site as `data/market.json`. About 15 minutes behind. If Yahoo fails, the last good snapshot is kept.
+
+The name comes from "reading the tape": watching price and volume as they print to decide what to do next.
+
+Screenshots in this README use generated sample data, so the prices aren't real.
 
 ## Run it locally
 
@@ -60,19 +64,19 @@ Stock data needs `data/market.json`. Make one with `pip install yfinance && pyth
 
 ```
 index.html          the page
-css/wick.css        all styles
+css/tape.css        all styles
 js/ta.js            indicators: EMA, SMA, RSI, ATR, VWAP, efficiency ratio
 js/setup.js         scoring, plans, reasons and the backtest
 js/data.js          coin and stock data sources
 js/chart.js         canvas candlestick chart with the plan drawn on it
-js/claude.js        chart reading and the Ask Wick agent
+js/claude.js        chart reading and the Ask Tape agent
 js/main.js          the UI
 scripts/fetch_market.py   the stock snapshot (runs in GitHub Actions)
 ```
 
 ## Disclaimer
 
-Research, not financial advice. Wick can't see the future. Most day traders lose money; size small and always use a stop.
+Research, not financial advice. Tape can't see the future. Most day traders lose money; size small and always use a stop.
 
 ## License
 

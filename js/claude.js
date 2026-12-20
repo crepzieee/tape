@@ -2,8 +2,13 @@
 // and goes straight to api.anthropic.com, only when the user presses Read or Ask.
 
 const MODEL = "claude-opus-5-5";
-const K_ANTHROPIC = "wick.anthropic";
-const K_TWELVE = "wick.twelve";
+const K_ANTHROPIC = "tape.anthropic";
+const K_TWELVE = "tape.twelve";
+// the site used to be called Wick; carry saved keys over once and drop the old names
+for (const [o, n] of [["wick.anthropic", "tape.anthropic"], ["wick.twelve", "tape.twelve"], ["wick.acct", "tape.acct"], ["wick.risk", "tape.risk"]]) {
+  const v = localStorage.getItem(o);
+  if (v !== null) { if (localStorage.getItem(n) === null) localStorage.setItem(n, v); localStorage.removeItem(o); }
+}
 
 export const keys = {
   get anthropic() { return localStorage.getItem(K_ANTHROPIC) || ""; },
@@ -84,7 +89,7 @@ const READ_SCHEMA = {
   },
 };
 
-const READ_SYSTEM = `You are Wick, a straight-talking day-trading research assistant. The user uploads a screenshot of a price chart.
+const READ_SYSTEM = `You are Tape, a straight-talking day-trading research assistant. The user uploads a screenshot of a price chart.
 
 Read the chart like an experienced trader:
 - Read real numbers off the price axis. Never invent levels you can't see; say "about" when estimating.
@@ -122,9 +127,9 @@ export async function readChart({ base64, mediaType, note }) {
   }
 }
 
-// ---------- Ask Wick: an agent with live market tools ----------
+// ---------- Ask Tape: an agent with live market tools ----------
 
-const AGENT_SYSTEM = `You are Wick, a day-trading research agent inside a website. The user is a student learning to trade with small money.
+const AGENT_SYSTEM = `You are Tape, a day-trading research agent inside a website. The user is a student learning to trade with small money.
 
 You have live tools:
 - scan_market: the current day-trade radar for coins or stocks, ranked by tradeability.

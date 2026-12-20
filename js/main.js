@@ -1,15 +1,12 @@
-import { startSky } from "./sky.js";
 import { loadCoins, loadCoinCandles, loadStockSnapshot, resetStockSnapshot, twelveData, usMarketStatus, STOCK_NAMES, COIN_NAMES, BIG_TECH, WATCHLIST } from "./data.js";
 import { analyzeIntraday, analyzeDaily } from "./setup.js";
 import { nyDay, utcDay } from "./ta.js";
-import { createChart } from "./chart.js";
+import { createChart, miniCandles } from "./chart.js";
 import * as F from "./fmt.js";
 import { keys, readChart, createAgent, renderMarkdown, friendlyError, NeedKey } from "./claude.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const HUE = { NVDA: 330, AAPL: 258, MSFT: 14, GOOGL: 38, AMZN: 290, META: 220, TSLA: 350, AVGO: 175 };
-const BIAS_HUE = { long: 156, short: 350, wait: 38 };
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 
 const state = {
@@ -18,16 +15,14 @@ const state = {
   stocks: null, stocksErr: null,
   radar: { crypto: null, stock: null },
 };
-window.__wick = { state };
-
-startSky($("#sky"));
+window.__tape = { state };
 
 // ---------- status pill ----------
 function paintStatus() {
   const us = usMarketStatus();
   const coinsLive = !!state.coins;
   const el = $("#status");
-  el.classList.toggle("live", coinsLive || us.open);
+  el.classList.toggle("on", coinsLive || us.open);
   el.querySelector("span").textContent = `${coinsLive ? "Coins live" : state.coinsErr ? "Coins offline" : "Coins loading"} · ${us.label}`;
 }
 paintStatus();
@@ -47,6 +42,7 @@ async function refreshCoins() {
     state.coinsErr = e;
   }
   paintStatus();
+  paintTape(); paintLive();
   if (state.market === "crypto") paintRadar();
 }
 
@@ -62,91 +58,101 @@ async function refreshStocks() {
     console.error(e);
     state.stocksErr = e;
   }
-  paintHero();
-  paintBig();
+  paintTape(); paintGiants();
   if (state.market === "stock") paintRadar();
 }
 
-// ---------- orbs ----------
-function orbHTML({ hue, sz, x, y, delay, label, tick, big, name, line, tags, spark, go, small }) {
-  const s = spark ? F.sparkPath(spark, 100, 24) : null;
-  return `<button class="orb${sz < 250 ? " compact" : ""}" type="button" aria-label="${F.esc(label)}"
-      style="--hue:${hue};--sz:${sz}px;left:${x - sz / 2}px;top:${y - sz / 2}px;--delay:${-delay}s;--dur:${9 + (delay % 4)}s;--spark:${(delay * 77) % 360}deg;--sdur:${20 + (delay % 9)}s">
-    <span class="o-tick">${F.esc(tick)}</span>
-    <span class="o-big">${small ? `<small>${small}</small>` : ""}${F.esc(big)}</span>
-    <span class="o-name">${F.esc(name)}</span>
-    ${line ? `<span class="o-line">${line}</span>` : ""}
-    ${s && s.line ? `<svg class="o-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="fill" d="${s.fill}"/><path d="${s.line}"/></svg>` : ""}
-    ${tags ? `<span class="o-tags">${F.esc(tags)}</span>` : ""}
-    <span class="o-go">${F.esc(go)} ${ARROW}</span>
-  </button>`;
-}
-
-function layout(el, count, kind) {
-  const W = el.clientWidth, H = el.clientHeight;
-  const mobile = W < 700;
-  if (kind === "hero") {
-    // A loose 2x2 cluster of overlapping orbs.
-    const sz = Math.min(W * 0.52, H * 0.46, 380);
-    const f = [1.08, 0.92, 0.96, 0.9];
-    return [[0.32, 0.25], [0.72, 0.29], [0.3, 0.75], [0.7, 0.77]].slice(0, count).map(([cx, cy], i) => ({ x: cx * W, y: cy * H, sz: sz * f[i] }));
-  }
-  // podium: rank 1 in the middle
-  if (mobile) {
-    const sz = Math.min(W * 0.62, 280);
-    return [[0.5, 0.27, 1], [0.27, 0.72, 0.82], [0.73, 0.72, 0.82]].slice(0, count).map(([cx, cy, k]) => ({ x: cx * W, y: cy * H, sz: sz * k }));
-  }
-  const base = Math.min(W * 0.31, H * 0.95, 400);
-  return [[0.5, 0.48, 1.05], [0.23, 0.55, 0.88], [0.77, 0.55, 0.88]].slice(0, count).map(([cx, cy, k]) => ({ x: cx * W, y: cy * H, sz: base * k }));
-}
-
-function sizeStages() {
-  const hero = $("#heroOrbs"), pod = $("#podium");
-  const mobile = innerWidth < 700;
-  hero.style.height = innerWidth < 900 ? `${Math.min(hero.clientWidth * 1.05, 640)}px` : "";
-  pod.style.height = mobile ? `${Math.min(pod.clientWidth * 1.1, 600)}px` : "";
-}
-
-function paintHero() {
-  const el = $("#heroOrbs");
-  sizeStages();
-  const pos = layout(el, 4, "hero");
+// ---------- the tape ----------
+function paintTape() {
+  const run = $("#tapeRun");
+  const items = [];
   const snap = state.stocks;
-  el.innerHTML = BIG_TECH.map((sym, i) => {
-    const p = pos[i];
+  for (const sym of WATCHLIST) {
+    const c = snap?.daily?.[sym];
+    if (c && c.length > 1) items.push({ sym, market: "stock", price: c.at(-1).c, ch: ((c.at(-1).c - c.at(-2).c) / c.at(-2).c) * 100 });
+  }
+  for (const x of (state.radar.crypto || []).slice(0, 14)) items.push({ sym: x.symbol, market: "crypto", price: x.a.price, ch: x.a.change, item: x });
+  if (!items.length) {
+    run.innerHTML = Array.from({ length: 12 }, () => `<span class="tk sk">----- ---.--</span>`).join("");
+    return;
+  }
+  const one = items.map((t, i) => `<button class="tk" type="button" data-i="${i}" tabindex="-1"><span>${F.esc(t.sym)}</span><span class="p">${F.price(t.price)}</span><span class="c ${F.dir(t.ch)}">${t.ch >= 0 ? "▲" : "▼"}${Math.abs(t.ch).toFixed(2)}%</span></button>`).join("");
+  run.innerHTML = one + one; // twice, so the loop is seamless
+  run.style.setProperty("--run", `${Math.max(40, items.length * 4.5)}s`);
+  $$(".tk", run).forEach((b) => b.addEventListener("click", () => {
+    const t = items[+b.dataset.i];
+    openDetail(t.item || { symbol: t.sym, market: t.market, mode: t.market === "stock" ? "daily" : "intraday" });
+  }));
+}
+
+// ---------- hero: one live chart, read by the agent ----------
+const liveChart = createChart($("#liveCanvas"), null);
+function paintLive() {
+  const list = state.radar.crypto;
+  const read = $("#liveRead");
+  if (!list) {
+    if (state.coinsErr) read.textContent = "Live coin data is blocked on this network. Stocks and chart reading still work.";
+    return;
+  }
+  const x = list.find((c) => c.symbol === "BTC") || list[0];
+  const a = x.a;
+  $("#liveName").textContent = `${x.name} · ${x.symbol}`;
+  $("#livePx").textContent = F.money(a.price);
+  const ch = $("#liveCh"); ch.className = F.dir(a.change); ch.textContent = `${F.change(a.change)} 24h`;
+  const from = Math.max(0, x.candles.length - 96);
+  const view = x.candles.slice(from);
+  liveChart.set({
+    candles: view, plan: a.plan, timeFmt: timeFmt(false),
+    lines: [{ values: gapSessions(view, a.series.vw.slice(from), "crypto"), color: "#ffb547", width: 1.5 }],
+  });
+  const word = { long: "Long", short: "Short", wait: "Wait" }[a.bias];
+  const P = a.plan;
+  const say = a.bias === "wait"
+    ? `No clean side. Long above ${F.price(P.above)}, short below ${F.price(P.below)}.`
+    : `${a.bias === "long" ? "Buyers" : "Sellers"} in control. Entry ${F.price(P.entryLo)} to ${F.price(P.entryHi)}, stop ${F.price(P.stop)}.`;
+  read.innerHTML = `<span class="chip ${a.bias}">${word} · ${a.score}</span><span>${F.esc(say)}</span><button class="btn ghost small" type="button" id="liveOpen">Full plan</button>`;
+  $("#liveOpen").addEventListener("click", () => openDetail(x));
+}
+
+// ---------- big tech ----------
+const TREND_WORD = { up: "Uptrend", down: "Downtrend", mixed: "Mixed" };
+function paintGiants() {
+  const snap = state.stocks;
+  const big = $("#giants"), minis = $("#minis");
+  big.innerHTML = BIG_TECH.map((sym) => {
     const daily = snap?.daily?.[sym];
     const a = daily ? analyzeDaily(daily) : null;
-    if (!a) {
-      if (!state.stocksErr) return `<div class="orb skeleton" style="--hue:${HUE[sym]};--sz:${p.sz}px;left:${p.x - p.sz / 2}px;top:${p.y - p.sz / 2}px"><span class="o-tick">${sym}</span><span class="o-big"></span><span class="o-name">${STOCK_NAMES[sym]}</span></div>`;
-      return orbHTML({ hue: HUE[sym], sz: p.sz, x: p.x, y: p.y, delay: i * 2.3, label: STOCK_NAMES[sym], tick: sym, big: "–", name: STOCK_NAMES[sym], line: "No data yet", go: "Open" });
-    }
-    const priceStr = F.price(a.price);
-    const trendWord = { up: "Uptrend", down: "Downtrend", mixed: "No clear trend" }[a.trend];
-    return orbHTML({
-      hue: HUE[sym], sz: p.sz, x: p.x, y: p.y, delay: i * 2.3,
-      label: `${STOCK_NAMES[sym]} ${priceStr}, ${F.change(a.ch1)} today. Open the full read.`,
-      tick: sym, small: "$", big: priceStr, name: STOCK_NAMES[sym],
-      line: `<span class="${F.dir(a.ch1)}">${F.change(a.ch1)}</span> today`,
-      spark: daily.slice(-90).map((c) => c.c),
-      tags: `${trendWord} · RSI ${a.rsi.toFixed(0)}`, go: "Open",
-    });
+    if (!a) return `<div class="giant ${state.stocksErr ? "" : "sk"}"><div class="g-top"><span class="g-tick">${sym}</span></div><span class="g-name">${STOCK_NAMES[sym]}</span><div class="g-price">${state.stocksErr ? "–" : "000.00"}</div><p class="g-read">${state.stocksErr ? "No data yet." : "Loading the daily read..."}</p></div>`;
+    return `<button class="giant" type="button" data-sym="${sym}" aria-label="${STOCK_NAMES[sym]}: open the full read">
+      <div class="g-top"><span class="g-tick">${sym}</span><span class="chip ${a.trend}">${TREND_WORD[a.trend]}</span></div>
+      <span class="g-name">${STOCK_NAMES[sym]}</span>
+      <div class="g-price">${F.money(a.price)}</div>
+      <div class="g-ch"><span class="${F.dir(a.ch1)}">${F.change(a.ch1)}</span> <span class="flat">today</span> · <span class="${F.dir(a.ch21)}">${F.change(a.ch21, 1)}</span> <span class="flat">1M</span></div>
+      <canvas aria-hidden="true"></canvas>
+      <p class="g-read">${F.esc(a.read)}</p>
+    </button>`;
   }).join("");
-  $$(".orb:not(.skeleton)", el).forEach((b, i) => b.addEventListener("click", () => openDetail({ symbol: BIG_TECH[i], market: "stock", mode: "daily" })));
-  const note = $("#heroNote");
-  if (snap?.updated) {
-    const last = Object.values(snap.daily)[0]?.slice(-1)[0];
-    note.textContent = `Stock prices from ${snap.source}, ${usMarketStatus().open ? `updated ${F.ago(snap.updated)}` : `last close ${last ? new Date(last.t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : ""}`}`;
-  } else if (state.stocksErr) note.textContent = "Stock data is warming up. It refreshes every 15 minutes during market hours.";
-  fitOrbText(el);
-}
-
-// Shrink a price that's too wide for its orb.
-function fitOrbText(root) {
-  $$(".o-big", root).forEach((b) => {
-    const orb = b.closest(".orb");
-    const max = orb.clientWidth * 0.74;
-    if (b.scrollWidth > max) b.style.fontSize = `${(parseFloat(getComputedStyle(b).fontSize) * max) / b.scrollWidth}px`;
+  $$(".giant[data-sym]", big).forEach((el) => {
+    const sym = el.dataset.sym, c = snap.daily[sym];
+    const a = analyzeDaily(c);
+    miniCandles($("canvas", el), c.slice(-60), { line: a.series.s50.slice(-60) });
+    el.addEventListener("click", () => openDetail({ symbol: sym, market: "stock", mode: "daily" }));
   });
+  const others = WATCHLIST.filter((s) => !BIG_TECH.includes(s));
+  minis.innerHTML = others.map((sym) => {
+    const c = snap?.daily?.[sym];
+    if (!c || c.length < 2) return `<div class="mini"><span class="m-tick">${sym}</span><span class="m-px flat">–</span></div>`;
+    const ch = ((c.at(-1).c - c.at(-2).c) / c.at(-2).c) * 100;
+    return `<button class="mini" type="button" data-sym="${sym}"><span class="m-tick">${sym}</span><span class="m-px">${F.money(c.at(-1).c)}</span><span class="m-ch ${F.dir(ch)}">${F.change(ch)}</span></button>`;
+  }).join("");
+  $$(".mini[data-sym]", minis).forEach((el) => el.addEventListener("click", () => openDetail({ symbol: el.dataset.sym, market: "stock", mode: "daily" })));
+  const meta = $("#bigMeta");
+  if (snap?.updated) {
+    const lastBar = Object.values(snap.daily)[0]?.slice(-1)[0];
+    meta.textContent = usMarketStatus().open
+      ? `${snap.source} · updated ${F.ago(snap.updated)}`
+      : `${snap.source} · last close ${lastBar ? new Date(lastBar.t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : ""}`;
+  } else meta.textContent = state.stocksErr ? "Stock data refreshes every 15 minutes during market hours." : "";
 }
 
 // ---------- radar ----------
@@ -155,7 +161,6 @@ function paintRadar() {
   const list = state.radar[m];
   const err = m === "crypto" ? state.coinsErr : state.stocksErr;
   const pod = $("#podium"), rows = $("#radarList"), meta = $("#radarMeta");
-  sizeStages();
 
   if (!list) {
     if (err) {
@@ -165,8 +170,7 @@ function paintRadar() {
       meta.textContent = "";
       return;
     }
-    const pos = layout(pod, 3, "podium");
-    pod.innerHTML = pos.map((p) => `<div class="orb skeleton" style="--hue:300;--sz:${p.sz}px;left:${p.x - p.sz / 2}px;top:${p.y - p.sz / 2}px"><span class="o-big"></span></div>`).join("");
+    pod.innerHTML = `<div class="ticket sk"></div>`.repeat(3);
     rows.innerHTML = Array.from({ length: 6 }, () => `<div class="row sk">${"<span></span>".repeat(8)}</div>`).join("");
     meta.textContent = m === "crypto" ? "Scanning the most traded coins..." : "Loading stocks...";
     return;
@@ -182,20 +186,23 @@ function paintRadar() {
   }
 
   const top = list.slice(0, 3);
-  const pos = layout(pod, top.length, "podium");
   pod.innerHTML = top.map((x, i) => {
-    const a = x.a, p = pos[i];
+    const a = x.a;
     const side = { long: "Long setup", short: "Short setup", wait: "Wait for it" }[a.bias];
-    return orbHTML({
-      hue: BIAS_HUE[a.bias], sz: p.sz, x: p.x, y: p.y, delay: i * 3.1,
-      label: `${x.name}: score ${a.score}, ${side}. See the plan.`,
-      tick: `#${i + 1} · ${x.symbol}`, big: String(a.score), name: x.name,
-      line: `<span class="${a.bias === "long" ? "up" : a.bias === "short" ? "down" : ""}">${side}</span> · ${F.money(a.price)}`,
-      tags: `${a.rvol.toFixed(1)}x vol · ${a.rangePct.toFixed(1)}% range · ${F.change(a.change, 1)}`,
-      go: "See the plan",
-    });
+    return `<button class="ticket ${a.bias}" type="button" aria-label="${F.esc(x.name)}: score ${a.score}, ${side}. See the plan.">
+      <span class="t-rank">#${i + 1}</span>
+      <span class="t-tick">${F.esc(x.symbol)}</span>
+      <span class="t-name">${F.esc(x.name)}</span>
+      <span class="t-score"><b>${a.score}</b><span>SCORE</span></span>
+      <canvas aria-hidden="true"></canvas>
+      <span class="t-foot"><span class="${a.bias === "long" ? "up" : a.bias === "short" ? "down" : "warn"}">${side}</span><span>${F.money(a.price)}</span><span>${a.rvol.toFixed(1)}x vol</span><span class="go">See the plan ${ARROW}</span></span>
+    </button>`;
   }).join("");
-  $$(".orb", pod).forEach((b, i) => b.addEventListener("click", () => openDetail(top[i])));
+  $$(".ticket", pod).forEach((b, i) => {
+    const x = top[i], n = Math.min(72, x.candles.length), from = x.candles.length - n;
+    miniCandles($("canvas", b), x.candles.slice(from));
+    b.addEventListener("click", () => openDetail(x));
+  });
 
   rows.innerHTML = `<div class="row head" role="presentation"><span class="rk">#</span><span>Name</span><span>Price</span><span class="c-ch">Change</span><span class="c-vol">Volume</span><span class="c-range">Range</span><span>Setup</span><span class="c-score">Score</span></div>` +
     list.map((x, i) => {
@@ -212,7 +219,6 @@ function paintRadar() {
       </button>`;
     }).join("");
   $$(".row[data-i]", rows).forEach((r) => r.addEventListener("click", () => openDetail(list[+r.dataset.i])));
-  fitOrbText(pod);
 }
 
 $$(".seg [data-market]").forEach((b) => b.addEventListener("click", () => {
@@ -227,28 +233,6 @@ $("#refresh").addEventListener("click", async () => {
   else { await refreshStocks(); }
   btn.disabled = false;
 });
-
-// ---------- big tech cards ----------
-function paintBig() {
-  const el = $("#bigCards");
-  const snap = state.stocks;
-  el.innerHTML = WATCHLIST.map((sym) => {
-    const daily = snap?.daily?.[sym];
-    const a = daily ? analyzeDaily(daily) : null;
-    if (!a) return `<div class="card ${state.stocksErr ? "" : "sk"}" style="--hue:${HUE[sym]}"><div class="c-top"><span class="c-tick">${sym}</span><span class="c-name">${STOCK_NAMES[sym]}</span></div><div class="c-price">${state.stocksErr ? "–" : "000.00"}</div><p class="c-read">${state.stocksErr ? "No data yet." : "Loading the daily read..."}</p></div>`;
-    const closes = daily.slice(-120).map((c) => c.c);
-    const ma = a.series.s50.slice(-120);
-    const s1 = F.sparkPath(closes, 200, 54, ma), s2 = F.sparkPath(ma, 200, 54, closes);
-    return `<button class="card" type="button" style="--hue:${HUE[sym]}" data-sym="${sym}" aria-label="${STOCK_NAMES[sym]}, open the full read">
-      <div class="c-top"><span class="c-tick">${sym}</span><span class="chip ${a.trend}">${{ up: "Uptrend", down: "Downtrend", mixed: "Mixed" }[a.trend]}</span></div>
-      <div class="c-price">${F.money(a.price)}</div>
-      <div class="c-ch ${F.dir(a.ch1)}">${F.change(a.ch1)} <span class="flat">today</span> · <span class="${F.dir(a.ch21)}">${F.change(a.ch21, 1)}</span> <span class="flat">1M</span></div>
-      <svg class="c-spark" viewBox="0 0 200 54" preserveAspectRatio="none" aria-hidden="true"><path class="ma" d="${s2.line}"/><path d="${s1.line}"/></svg>
-      <p class="c-read">${F.esc(a.read)}</p>
-    </button>`;
-  }).join("");
-  $$(".card[data-sym]", el).forEach((c) => c.addEventListener("click", () => openDetail({ symbol: c.dataset.sym, market: "stock", mode: "daily" })));
-}
 
 // ---------- detail sheet ----------
 const dlg = $("#detail");
@@ -288,7 +272,7 @@ async function openDetail(item) {
   current = { ...item, name, mode: item.mode || "intraday" };
   $("#dKicker").textContent = `${sym} · ${item.market === "crypto" ? "COIN" : "STOCK"}`;
   $("#dTitle").textContent = name;
-  $("#dBody").innerHTML = `<div class="thinking"><span class="flame"></span>Reading the chart...</div>`;
+  $("#dBody").innerHTML = `<div class="thinking"><span class="led"></span>Reading the chart...</div>`;
   $("#dLegend").innerHTML = "";
   $("#dPrice").textContent = ""; $("#dChange").textContent = "";
   if (!dlg.open) dlg.showModal();
@@ -349,11 +333,11 @@ function paintIntraday(item, candles, a) {
     candles: view, plan: a.plan, timeFmt: timeFmt(false),
     lines: [
       { values: gapSessions(view, a.series.vw.slice(from), item.market), color: "#ffc46b", width: 1.6 },
-      { values: a.series.e9.slice(from), color: "#ff79b0", width: 1.3 },
-      { values: a.series.e21.slice(from), color: "#a48cff", width: 1.3 },
+      { values: a.series.e9.slice(from), color: "#ecebe4", width: 1.3 },
+      { values: a.series.e21.slice(from), color: "#7fb0ff", width: 1.3 },
     ],
   });
-  $("#dLegend").innerHTML = `<span><i style="background:#ffc46b"></i>VWAP</span><span><i style="background:#ff79b0"></i>9 EMA</span><span><i style="background:#a48cff"></i>21 EMA</span><span>5 minute candles</span>`;
+  $("#dLegend").innerHTML = `<span><i style="background:#ffc46b"></i>VWAP</span><span><i style="background:#ecebe4"></i>9 EMA</span><span><i style="background:#7fb0ff"></i>21 EMA</span><span>5 minute candles</span>`;
 
   const P = a.plan;
   const d = (v) => F.change(((v - P.entry) / P.entry) * 100, 1);
@@ -402,7 +386,7 @@ function paintIntraday(item, candles, a) {
       <h4>Why</h4>
       <ul class="why">${a.reasons.map((r) => `<li>${F.esc(r)}</li>`).join("")}${a.warnings.map((r) => `<li class="warn">${F.esc(r)}</li>`).join("")}</ul>
       ${btHTML}
-      <button class="btn ghost small ask-this" type="button" id="askThis"><span class="flame"></span>Ask Wick about ${F.esc(item.symbol)}</button>
+      <button class="btn ghost small ask-this" type="button" id="askThis"><span class="led"></span>Ask Tape about ${F.esc(item.symbol)}</button>
     </section>`;
 
   if (a.bias !== "wait") wireSizer(a, item.symbol);
@@ -417,12 +401,12 @@ function gapSessions(candles, values, market) {
 
 function wireSizer(a, sym) {
   const acct = $("#szAcct"), risk = $("#szRisk"), out = $("#szOut");
-  acct.value = localStorage.getItem("wick.acct") || "1000";
-  risk.value = localStorage.getItem("wick.risk") || "1";
+  acct.value = localStorage.getItem("tape.acct") || "1000";
+  risk.value = localStorage.getItem("tape.risk") || "1";
   const P = a.plan;
   const calc = () => {
     const A = parseFloat(acct.value), R = parseFloat(risk.value);
-    localStorage.setItem("wick.acct", acct.value); localStorage.setItem("wick.risk", risk.value);
+    localStorage.setItem("tape.acct", acct.value); localStorage.setItem("tape.risk", risk.value);
     if (!(A > 0) || !(R > 0)) { out.textContent = "Enter your account size and how much of it you'll risk."; return; }
     const riskDollars = (A * R) / 100;
     let units = riskDollars / P.risk;
@@ -445,11 +429,11 @@ function paintDaily(item, candles, a) {
   chart.set({
     candles: candles.slice(from), plan: null, timeFmt: timeFmt(true, item.market),
     lines: [
-      { values: a.series.s50.slice(from), color: "#ff79b0", width: 1.5 },
-      { values: a.series.s200.slice(from), color: "#a48cff", width: 1.5 },
+      { values: a.series.s50.slice(from), color: "#ffb547", width: 1.5 },
+      { values: a.series.s200.slice(from), color: "#7fb0ff", width: 1.5 },
     ],
   });
-  $("#dLegend").innerHTML = `<span><i style="background:#ff79b0"></i>50 day average</span><span><i style="background:#a48cff"></i>200 day average</span><span>Daily candles</span>`;
+  $("#dLegend").innerHTML = `<span><i style="background:#ffb547"></i>50 day average</span><span><i style="background:#7fb0ff"></i>200 day average</span><span>Daily candles</span>`;
   const pos = Math.max(0, Math.min(100, ((a.price - a.lo52) / (a.hi52 - a.lo52 || 1)) * 100));
   const why = [];
   if (Number.isFinite(a.sma50)) why.push(`${F.change(((a.price - a.sma50) / a.sma50) * 100, 1)} from its 50 day average.`);
@@ -478,7 +462,7 @@ function paintDaily(item, candles, a) {
     <section class="panel">
       <h4>Why</h4>
       <ul class="why">${why.map((w, i) => `<li class="${(i === 2 && (a.rsi > 70 || a.rsi < 30)) || (i === 1 && a.sma50 < a.sma200) ? "warn" : ""}">${F.esc(w)}</li>`).join("")}</ul>
-      <button class="btn ghost small ask-this" type="button" id="askThis"><span class="flame"></span>Ask Wick about ${F.esc(item.symbol)}</button>
+      <button class="btn ghost small ask-this" type="button" id="askThis"><span class="led"></span>Ask Tape about ${F.esc(item.symbol)}</button>
     </section>`;
   $("#askThis").addEventListener("click", () => openChat(`What's your take on ${item.symbol} right now? Is it a buy, or should I wait? Check the latest news.`));
 }
@@ -496,7 +480,7 @@ function openKeys(reason) {
   $("#kAnthropic").value = keys.anthropic;
   $("#kTwelve").value = keys.twelve;
   $("#kSaved").textContent = "";
-  $("#kIntro").textContent = reason || "Wick works without any keys. Add one only for the parts that need it. Keys are saved in this browser only and sent only to that company, only when you press a button that uses them.";
+  $("#kIntro").textContent = reason || "Tape works without any keys. Add one only for the parts that need it. Keys are saved in this browser only and sent only to that company, only when you press a button that uses them.";
   keysDlg.showModal();
 }
 $("#keysBtn").addEventListener("click", () => { afterKeys = null; openKeys(); });
@@ -560,7 +544,7 @@ async function doRead() {
   if (!keys.anthropic) return needKey(doRead, "Reading a chart uses Claude, so it needs your Anthropic API key. It's saved in this browser only and sent only to Anthropic when you press Read.");
   const out = $("#readOut"), btn = $("#readBtn");
   btn.disabled = true;
-  out.innerHTML = `<div class="result"><div class="thinking"><span class="flame"></span>Claude is reading your chart. This takes about 20 seconds.</div></div>`;
+  out.innerHTML = `<div class="result"><div class="thinking"><span class="led"></span>Claude is reading your chart. This takes about 20 seconds.</div></div>`;
   try {
     const r = await readChart({ base64: upload.base64, mediaType: upload.mediaType, note: $("#note").value.trim() });
     out.innerHTML = resultHTML(r);
@@ -579,7 +563,7 @@ function resultHTML(r, sample) {
   const word = { long: "Long", short: "Short", wait: "Wait" }[r.call] || "Wait";
   const li = (arr) => (arr || []).map((x) => `<li>${F.esc(x)}</li>`).join("") || "<li>Nothing clear.</li>";
   return `<div class="result">
-    ${sample ? `<span class="r-sample">Sample · built from Wick's own numbers on ${F.esc(r.symbol)}, not from Claude</span>` : ""}
+    ${sample ? `<span class="r-sample">Sample · built from Tape's own numbers on ${F.esc(r.symbol)}, not from Claude</span>` : ""}
     <div class="r-top">
       <span class="r-call ${r.call}">${word}</span>
       <div class="r-conf"><span>Confidence ${conf}%${r.symbol && r.symbol !== "Unknown" ? ` · ${F.esc(r.symbol)}` : ""}${r.timeframe && r.timeframe !== "Unknown" ? ` · ${F.esc(r.timeframe)}` : ""}</span><div class="meter"><i style="--w:${conf}%"></i></div></div>
@@ -600,7 +584,7 @@ function resultHTML(r, sample) {
 
 $("#sampleBtn").addEventListener("click", async () => {
   const out = $("#readOut");
-  if (!state.radar.crypto) { out.innerHTML = `<div class="result"><div class="thinking"><span class="flame"></span>Loading live coins for the sample...</div></div>`; await refreshCoins(); }
+  if (!state.radar.crypto) { out.innerHTML = `<div class="result"><div class="thinking"><span class="led"></span>Loading live coins for the sample...</div></div>`; await refreshCoins(); }
   const x = state.radar.crypto?.find((c) => c.symbol === "BTC") || state.radar.crypto?.[0];
   if (!x) { out.innerHTML = `<div class="result"><p class="err">Couldn't load a sample right now.</p></div>`; return; }
   const a = x.a, P = a.plan;
@@ -632,7 +616,7 @@ $("#sampleBtn").addEventListener("click", async () => {
   }, true);
 });
 
-// ---------- Ask Wick ----------
+// ---------- Ask Tape ----------
 const chatDlg = $("#chat");
 const log = $("#cLog");
 const compactSetup = (x) => ({
@@ -656,7 +640,7 @@ const agentTools = {
     const item = { symbol: sym, market, name: (market === "crypto" ? COIN_NAMES : STOCK_NAMES)[sym] || sym };
     const hit = state.radar[market]?.find((x) => x.symbol === sym);
     const candles = hit?.candles || await getIntraday(item);
-    if (!candles) throw new Error(`No intraday data for ${sym}. Wick's stock list is: ${Object.keys(state.stocks?.intraday || {}).join(", ")}`);
+    if (!candles) throw new Error(`No intraday data for ${sym}. Tape's stock list is: ${Object.keys(state.stocks?.intraday || {}).join(", ")}`);
     const a = analyzeIntraday(candles, { market, quoteVolume: hit?.quoteVolume });
     if (!a) throw new Error(`Not enough candles for ${sym}`);
     if (hit && Number.isFinite(hit.change24h)) a.change = hit.change24h;
@@ -716,12 +700,12 @@ async function send() {
   if (!text || agent.busy) return;
   if (!keys.anthropic) {
     chatDlg.close();
-    return needKey(() => openChat(text), "Ask Wick runs on Claude, so it needs your Anthropic API key. It's saved in this browser only and sent only to Anthropic when you ask something.");
+    return needKey(() => openChat(text), "Ask Tape runs on Claude, so it needs your Anthropic API key. It's saved in this browser only and sent only to Anthropic when you ask something.");
   }
   input.value = ""; input.style.height = "auto";
   $(".c-hello")?.remove();
   addLine("msg-u", text);
-  const wait = addLine("thinking", "", `<span class="flame"></span>Thinking...`);
+  const wait = addLine("thinking", "", `<span class="led"></span>Thinking...`);
   try {
     const answer = await agent.ask(text);
     wait.remove();
@@ -741,8 +725,8 @@ $$("main section[id]").forEach((s) => io.observe(s));
 
 // ---------- go ----------
 let rz;
-addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { paintHero(); paintRadar(); }, 150); });
-paintHero(); paintRadar(); paintBig();
+addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { paintTape(); paintLive(); paintGiants(); paintRadar(); }, 150); });
+paintTape(); paintGiants(); paintRadar();
 refreshStocks();
 refreshCoins();
 setInterval(() => { if (!document.hidden && state.coins) refreshCoins(); }, 90000);

@@ -2,8 +2,8 @@
 import { price as fp } from "./fmt.js";
 
 const C = {
-  up: "#5cf0b2", down: "#ff5f7e", grid: "rgba(244,239,248,.06)", text: "rgba(244,239,248,.45)",
-  entry: "rgba(164,140,255,.16)", entryLine: "#a48cff", stop: "#ff5f7e", target: "#5cf0b2", wait: "#ffc46b",
+  up: "#4fe3a0", down: "#ff6b6b", grid: "rgba(236,235,228,.06)", text: "rgba(236,235,228,.45)",
+  entry: "rgba(127,176,255,.14)", entryLine: "#7fb0ff", stop: "#ff6b6b", target: "#4fe3a0", wait: "#ffb547",
 };
 
 export function createChart(canvas, tip) {
@@ -114,7 +114,7 @@ export function createChart(canvas, tip) {
       }
     }
     const lastC = candles[n - 1];
-    tags.push({ y: Math.round(Y(lastC.c)) + 0.5, v: lastC.c, color: "#f4eff8", last: true });
+    tags.push({ y: Math.round(Y(lastC.c)) + 0.5, v: lastC.c, color: "#ecebe4", last: true });
     tags.sort((p, q) => p.y - q.y);
     const GAP = 21;
     for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i - 1].y < GAP) tags[i].y = tags[i - 1].y + GAP;
@@ -127,7 +127,7 @@ export function createChart(canvas, tip) {
     for (const t of tags) {
       ctx.fillStyle = t.color;
       roundRect(ctx, W - padR + 2, t.y - 10, padR - 4, 20, 6); ctx.fill();
-      ctx.fillStyle = "#0a0810";
+      ctx.fillStyle = "#0c0d0c";
       ctx.fillText(fp(t.v), W - padR + 7, t.y);
     }
     ctx.font = "11px 'Geist Mono', ui-monospace, monospace";
@@ -135,7 +135,7 @@ export function createChart(canvas, tip) {
     // crosshair
     if (hover >= 0 && hover < n) {
       const x = Math.round(X(hover)) + 0.5;
-      ctx.strokeStyle = "rgba(244,239,248,.25)"; ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(236,235,228,.25)"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ch); ctx.stroke();
     }
   }
@@ -188,4 +188,46 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+// Small candlestick strip with no axes, for cards. Redraws on resize.
+export function miniCandles(canvas, candles, { line } = {}) {
+  const draw = () => {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (!W || !H || !candles?.length) return;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    let lo = Infinity, hi = -Infinity;
+    for (const c of candles) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
+    for (const v of line || []) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const span = hi - lo || 1;
+    const Y = (v) => 2 + (1 - (v - lo) / span) * (H - 4);
+    const step = W / candles.length;
+    const bw = Math.max(1, step * 0.6);
+    candles.forEach((c, i) => {
+      const x = step * (i + 0.5);
+      ctx.strokeStyle = ctx.fillStyle = c.c >= c.o ? C.up : C.down;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.moveTo(x, Y(c.h)); ctx.lineTo(x, Y(c.l)); ctx.lineWidth = 1; ctx.stroke();
+      const t = Y(Math.max(c.o, c.c)), b = Y(Math.min(c.o, c.c));
+      ctx.fillRect(x - bw / 2, t, bw, Math.max(1, b - t));
+    });
+    ctx.globalAlpha = 1;
+    if (line) {
+      ctx.strokeStyle = "rgba(255,181,71,.7)"; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      let on = false;
+      line.forEach((v, i) => {
+        if (!Number.isFinite(v)) { on = false; return; }
+        const x = step * (i + 0.5);
+        on ? ctx.lineTo(x, Y(v)) : ctx.moveTo(x, Y(v)); on = true;
+      });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  };
+  draw();
+  new ResizeObserver(draw).observe(canvas);
 }

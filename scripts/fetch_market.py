@@ -1,4 +1,4 @@
-"""Fetch stock candles for Wick and write data/market.json.
+"""Fetch stock candles for Tape and write data/market.json.
 
 Runs in GitHub Actions (see .github/workflows/pages.yml). Browsers can't call
 Yahoo Finance directly (no CORS), so this snapshot is how the site gets stock

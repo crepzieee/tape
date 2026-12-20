@@ -40,7 +40,7 @@ jobs:
       - name: Fetch stock candles
         run: |
           mkdir -p data
-          curl -fsSL "https://crepzieee.github.io/wick/data/market.json" -o /tmp/prev.json || echo '{}' > /tmp/prev.json
+          curl -fsSL "https://crepzieee.github.io/tape/data/market.json" -o /tmp/prev.json || echo '{}' > /tmp/prev.json
           python scripts/fetch_market.py data/market.json /tmp/prev.json
 
       - uses: actions/configure-pages@v5
