@@ -47,7 +47,7 @@ A long that's already stretched (RSI over 75) loses 15%. Chasing is how you buy 
 
 The name comes from "reading the tape": watching price and volume as they print to decide what to do next.
 
-Screenshots in this README use generated sample data, so the prices aren't real.
+The home screen shot is the live site. The setup screenshot uses generated sample data, so its prices aren't real.
 
 ## Run it locally
 
