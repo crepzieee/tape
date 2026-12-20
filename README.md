@@ -16,6 +16,7 @@ No account, no install. Coins and stocks work with no key at all.
 - **A real plan for every ticker.** Long, short or wait. An entry zone, a stop, two targets at 1.5R and 3R, drawn on the chart. Plain-English reasons and warnings. A position sizer that tells you how much to buy for the risk you pick, and refuses to pretend leverage is fine.
 - **An honest backtest.** Every setup shows how the same signal did on the same chart recently: how many times it fired, wins, losses, average R. Stops are checked before targets, and trades still open at the end don't count.
 - **Big tech, read daily.** NVDA, AAPL, MSFT, GOOGL, AMZN, META, TSLA and AVGO: trend, 50 and 200 day averages, RSI, the 52 week range, support and resistance.
+- **Paper trading.** A $10,000 practice account on live prices. The ticket sizes every trade from your stop and risk percent, coaches you before you place it (risking too much, a target that doesn't pay, going against the read), fills stops and targets automatically, and grades each closed trade in a journal. Stored in your browser only.
 - **Read a chart.** Drop, paste or pick a screenshot from any app. Claude reads the axis, the trend and any real pattern, then makes a call with a calibrated confidence, a plan, and what would prove it wrong.
 - **Ask Tape.** A chat agent with live tools: it scans the radar, pulls full setups, reads the giants and searches the news before it answers.
 
@@ -70,6 +71,7 @@ js/setup.js         scoring, plans, reasons and the backtest
 js/data.js          coin and stock data sources
 js/chart.js         canvas candlestick chart with the plan drawn on it
 js/claude.js        chart reading and the Ask Tape agent
+js/paper.js         paper trading: ticket, positions, journal
 js/main.js          the UI
 scripts/fetch_market.py   the stock snapshot (runs in GitHub Actions)
 ```

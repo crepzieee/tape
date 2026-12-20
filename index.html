@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Doto:wght@700;900&display=swap">
-<link rel="stylesheet" href="css/tape.css?v=5">
+<link rel="stylesheet" href="css/tape.css?v=6">
 </head>
 <body>
 <!--
@@ -26,6 +26,7 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
   <nav class="nav" aria-label="Sections">
     <a href="#bigtech">Big tech</a>
     <a href="#daytrade">Day trade</a>
+    <a href="#practice">Practice</a>
     <a href="#read">Read a chart</a>
   </nav>
   <div class="top-r">
@@ -52,6 +53,7 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
       <ul class="proof">
         <li><b>Never touches your money.</b> No broker, no trades.</li>
         <li><b>Free to use.</b> Coins and stocks need no key.</li>
+        <li><b>Practice first.</b> A $10,000 paper account on live prices.</li>
       </ul>
     </div>
     <div class="live" id="live">
@@ -99,6 +101,58 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
       </div>
       <div class="podium" id="podium"></div>
       <div class="list" id="radarList" role="list"></div>
+    </div>
+  </section>
+
+  <section class="sec" id="practice">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <p class="eyebrow">Practice</p>
+          <h2>Paper trade it <em>first.</em></h2>
+          <p class="sub">A $10,000 practice account on live prices. Fake money, real fills. Tape coaches every order before you place it and grades every trade after it closes.</p>
+        </div>
+        <ol class="rules">
+          <li><b>Every trade has a stop.</b> Decide where you're wrong before you get in.</li>
+          <li><b>Risk 1% per trade.</b> Size comes from the stop, not from a feeling.</li>
+          <li><b>Make it worth it.</b> Only take trades that pay at least 1.5x the risk.</li>
+        </ol>
+      </div>
+      <div class="paper-stats" id="pStats"></div>
+      <div class="paper">
+        <form class="ticket-form panel" id="pForm" autocomplete="off">
+          <h4>New paper trade</h4>
+          <label class="pf"><span>Ticker</span><select id="pSym" aria-label="Ticker"></select></label>
+          <div class="pf-row">
+            <div><span class="pf-k">Live price</span><b class="mono" id="pPx">–</b></div>
+            <span class="chip wait" id="pRead">Tape: –</span>
+          </div>
+          <div class="seg" id="pSide" role="group" aria-label="Side">
+            <button type="button" data-side="long" aria-pressed="true">Long (buy)</button>
+            <button type="button" data-side="short" aria-pressed="false">Short (sell)</button>
+          </div>
+          <div class="pf-grid">
+            <label class="pf"><span>Stop</span><input id="pStop" type="number" step="any" inputmode="decimal"></label>
+            <label class="pf"><span>Target</span><input id="pTarget" type="number" step="any" inputmode="decimal"></label>
+            <label class="pf"><span>Risk %</span><input id="pRisk" type="number" step="0.25" min="0" inputmode="decimal"></label>
+          </div>
+          <div class="coach" id="pCoach" aria-live="polite"></div>
+          <button class="btn primary wide" id="pPlace" type="submit" disabled>Place paper trade</button>
+          <p class="pflash" id="pFlash" role="status" hidden></p>
+        </form>
+        <div class="paper-side">
+          <div class="panel">
+            <h4>Open trades</h4>
+            <div id="pOpen"></div>
+            <p class="fine">Stops and targets fill automatically when price touches them. Coin prices update about every 90 seconds, stocks every 15 minutes.</p>
+          </div>
+          <div class="panel">
+            <h4>Journal</h4>
+            <div id="pJournal"></div>
+          </div>
+          <button class="linkish" id="pReset" type="button">Reset account</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -223,6 +277,6 @@ COLOUR and TYPE: warm black #0c0d0c, paper #ecebe4, LED amber #ffb547, green up,
   </form>
 </dialog>
 
-<script type="module" src="js/main.js?v=5"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

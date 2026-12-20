@@ -3,6 +3,7 @@ import { analyzeIntraday, analyzeDaily } from "./setup.js";
 import { nyDay, utcDay } from "./ta.js";
 import { createChart, miniCandles } from "./chart.js";
 import * as F from "./fmt.js";
+import { initPaper, tick as paperTick, practice } from "./paper.js";
 import { keys, readChart, createAgent, renderMarkdown, friendlyError, NeedKey } from "./claude.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -42,7 +43,7 @@ async function refreshCoins() {
     state.coinsErr = e;
   }
   paintStatus();
-  paintTape(); paintLive();
+  paintTape(); paintLive(); paperTick();
   if (state.market === "crypto") paintRadar();
 }
 
@@ -58,7 +59,7 @@ async function refreshStocks() {
     console.error(e);
     state.stocksErr = e;
   }
-  paintTape(); paintGiants();
+  paintTape(); paintGiants(); paperTick();
   if (state.market === "stock") paintRadar();
 }
 
@@ -386,10 +387,15 @@ function paintIntraday(item, candles, a) {
       <h4>Why</h4>
       <ul class="why">${a.reasons.map((r) => `<li>${F.esc(r)}</li>`).join("")}${a.warnings.map((r) => `<li class="warn">${F.esc(r)}</li>`).join("")}</ul>
       ${btHTML}
-      <button class="btn ghost small ask-this" type="button" id="askThis"><span class="led"></span>Ask Tape about ${F.esc(item.symbol)}</button>
+      <div class="d-acts"><button class="btn ghost small ask-this" type="button" id="askThis"><span class="led"></span>Ask Tape about ${F.esc(item.symbol)}</button><button class="btn ghost small" type="button" id="paperThis">Paper trade this</button></div>
     </section>`;
 
   if (a.bias !== "wait") wireSizer(a, item.symbol);
+  $("#paperThis").addEventListener("click", () => {
+    if (!practice(item)) return;
+    dlg.close();
+    $("#practice").scrollIntoView();
+  });
   $("#askThis").addEventListener("click", () => openChat(`Give me your take on ${item.symbol} (${item.market === "crypto" ? "coin" : "stock"}) for a day trade right now. Check the news too.`));
 }
 
@@ -722,6 +728,12 @@ const io = new IntersectionObserver((ents) => {
   for (const en of ents) if (en.isIntersecting) $$(".nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#${en.target.id}`));
 }, { rootMargin: "-45% 0px -50% 0px" });
 $$("main section[id]").forEach((s) => io.observe(s));
+
+// ---------- paper trading ----------
+initPaper({
+  list: () => [...(state.radar.crypto || []), ...(state.radar.stock || [])],
+  usOpen: () => usMarketStatus().open,
+});
 
 // ---------- go ----------
 let rz;
