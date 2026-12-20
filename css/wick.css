@@ -52,7 +52,7 @@ main, .foot, .top { position: relative; z-index: 1; }
 }
 @keyframes flicker { 0%, 100% { opacity: 1; transform: scale(1); } 45% { opacity: .75; transform: scale(.85); } 60% { opacity: 1; transform: scale(1.05); } }
 .nav { display: flex; gap: 6px; }
-.nav a { text-decoration: none; color: var(--dim); padding: 8px 12px; border-radius: 999px; font-weight: 500; font-size: 15px; transition: color .2s, background .2s; }
+.nav a { white-space: nowrap; text-decoration: none; color: var(--dim); padding: 8px 12px; border-radius: 999px; font-weight: 500; font-size: 15px; transition: color .2s, background .2s; }
 .nav a:hover, .nav a.on { color: var(--ink); background: rgba(244, 239, 248, .07); }
 .top-r { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .status { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; white-space: nowrap; }
@@ -359,6 +359,9 @@ dialog::backdrop { background: rgba(5, 4, 9, .7); backdrop-filter: blur(6px); -w
 .c-form .btn { width: 48px; padding: 0; flex: none; }
 
 /* ---------- responsive ---------- */
+@media (max-width: 1240px) {
+  .status span { display: none; }
+}
 @media (max-width: 1040px) {
   .cards { grid-template-columns: repeat(2, 1fr); }
   .row { grid-template-columns: 28px minmax(120px, 1.5fr) 1fr .9fr .8fr 84px 100px; }
