@@ -87,9 +87,9 @@ function layout(el, count, kind) {
   const mobile = W < 700;
   if (kind === "hero") {
     // A loose 2x2 cluster of overlapping orbs.
-    const sz = Math.min(W * (mobile ? 0.52 : 0.52), H * 0.5, 380);
+    const sz = Math.min(W * 0.52, H * 0.46, 380);
     const f = [1.08, 0.92, 0.96, 0.9];
-    return [[0.32, 0.27], [0.72, 0.31], [0.3, 0.73], [0.7, 0.75]].slice(0, count).map(([cx, cy], i) => ({ x: cx * W, y: cy * H, sz: sz * f[i] }));
+    return [[0.32, 0.25], [0.72, 0.29], [0.3, 0.75], [0.7, 0.77]].slice(0, count).map(([cx, cy], i) => ({ x: cx * W, y: cy * H, sz: sz * f[i] }));
   }
   // podium: rank 1 in the middle
   if (mobile) {
@@ -135,7 +135,7 @@ function paintHero() {
   const note = $("#heroNote");
   if (snap?.updated) {
     const last = Object.values(snap.daily)[0]?.slice(-1)[0];
-    note.textContent = `Stock prices from ${snap.source}, ${usMarketStatus().open ? `updated ${F.ago(snap.updated)}` : `last close ${last ? new Date(last.t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : ""}`}`;
+    note.textContent = `Stock prices from ${snap.source}, ${usMarketStatus().open ? `updated ${F.ago(snap.updated)}` : `last close ${last ? new Date(last.t).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : ""}`}`;
   } else if (state.stocksErr) note.textContent = "Stock data is warming up. It refreshes every 15 minutes during market hours.";
   fitOrbText(el);
 }
@@ -178,7 +178,7 @@ function paintRadar() {
     const lastT = list[0]?.candles.slice(-1)[0]?.t;
     meta.textContent = us.open
       ? `${state.stocks.source} · about 15 min behind · updated ${F.ago(state.stocks.updated)}`
-      : `${us.label}. Showing the last session${lastT ? ` (${new Date(lastT).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })})` : ""}.`;
+      : `${us.label}. Showing the last session${lastT ? ` (${new Date(lastT).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" })})` : ""}.`;
   }
 
   const top = list.slice(0, 3);
@@ -255,9 +255,11 @@ const dlg = $("#detail");
 const chart = createChart($("#dCanvas"), $("#dTip"));
 let current = null;
 
-const timeFmt = (daily) => (t, full) => {
+// Daily candles are stamped at midnight in the market's own zone, so show them in that zone.
+const DAY_TZ = { stock: "America/New_York", crypto: "UTC" };
+const timeFmt = (daily, market = "stock") => (t, full) => {
   const d = new Date(t);
-  if (daily) return d.toLocaleDateString("en-US", full ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
+  if (daily) return d.toLocaleDateString("en-US", { timeZone: DAY_TZ[market], month: "short", day: "numeric", ...(full ? { year: "numeric" } : {}) });
   const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return full ? `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${hm}` : hm;
 };
@@ -441,7 +443,7 @@ function paintDaily(item, candles, a) {
   setHead(a.price, a.ch1, "today");
   const n = 140, from = Math.max(0, candles.length - n);
   chart.set({
-    candles: candles.slice(from), plan: null, timeFmt: timeFmt(true),
+    candles: candles.slice(from), plan: null, timeFmt: timeFmt(true, item.market),
     lines: [
       { values: a.series.s50.slice(from), color: "#ff79b0", width: 1.5 },
       { values: a.series.s200.slice(from), color: "#a48cff", width: 1.5 },

@@ -132,6 +132,10 @@ export function analyzeIntraday(candles, { market = "crypto", quoteVolume = 0 } 
   let score = 100 * (0.2 * liqS + 0.25 * volS + 0.25 * rvolS + 0.3 * clarityS);
   const extended = (bias === "long" && R > 75) || (bias === "short" && R < 25);
   if (extended) score *= 0.85;
+  // If this exact signal has been losing on this chart, trust it less.
+  const bt = backtest(candles, bias, { e9, e21, vw, a, eff });
+  const btLosing = bt.n >= 8 && bt.avgR < 0;
+  if (btLosing) score *= 0.9;
   score = Math.round(clamp(score, 0, 100));
 
   // The plan.
@@ -156,7 +160,6 @@ export function analyzeIntraday(candles, { market = "crypto", quoteVolume = 0 } 
     };
   }
 
-  const bt = backtest(candles, bias, { e9, e21, vw, a, eff });
 
   const reasons = [];
   const warnings = [];

@@ -262,6 +262,7 @@ dialog::backdrop { background: rgba(5, 4, 9, .7); backdrop-filter: blur(6px); -w
   width: min(1040px, 100% - 24px); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line2); border-radius: 26px;
   background: linear-gradient(180deg, #16111f, #0e0b15); box-shadow: 0 40px 120px rgba(0, 0, 0, .6);
 }
+.sheet { scrollbar-width: thin; scrollbar-color: rgba(244, 239, 248, .18) transparent; }
 .sheet.narrow { width: min(560px, 100% - 24px); }
 .sheet[open] { animation: rise .35s cubic-bezier(.2, .8, .2, 1); }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
